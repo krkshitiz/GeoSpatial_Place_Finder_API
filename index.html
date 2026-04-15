@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart City Locator</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+</head>
+<body>
+
+<h2>Smart City Locator 🚀</h2>
+
+<select id="type">
+    <option value="hospital">Hospital</option>
+    <option value="police">Police</option>
+    <option value="metro">Metro</option>
+    <option value="railway">Railway</option>
+</select>
+
+<button onclick="fetchPlaces()">Search Near Me</button>
+
+<div id="map" style="height: 500px;"></div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+let map = L.map('map').setView([19.07, 72.87], 13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+let markers = [];
+
+function fetchPlaces() {
+
+    navigator.geolocation.getCurrentPosition(pos => {
+
+        let lat = pos.coords.latitude;
+        let lon = pos.coords.longitude;
+        let type = document.getElementById("type").value;
+
+        map.setView([lat, lon], 14);
+
+        markers.forEach(m => map.removeLayer(m));
+        markers = [];
+
+        let userMarker = L.marker([lat, lon])
+            .addTo(map)
+            .bindPopup("You are here")
+            .openPopup();
+
+        markers.push(userMarker);
+
+        // 🔥 First fetch & store
+        fetch(`http://127.0.0.1:8000/fetch-places?lat=${lat}&lon=${lon}&place_type=${type}`)
+        .then(() => {
+
+            // 🔥 Then get nearest
+            fetch(`http://127.0.0.1:8000/nearest?lat=${lat}&lon=${lon}&place_type=${type}`)
+                .then(res => res.json())
+                .then(data => {
+
+                    data.features.forEach(f => {
+
+                        let coords = f.geometry.coordinates;
+                        let name = f.properties.name;
+                        let dist = f.properties.distance;
+
+                        let marker = L.marker([coords[1], coords[0]])
+                            .addTo(map)
+                            .bindPopup(`${name}<br>${dist} km`);
+
+                        markers.push(marker);
+                    });
+
+                });
+        });
+
+    });
+}
+</script>
+
+</body>
+</html>
